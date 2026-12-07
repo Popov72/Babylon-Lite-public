@@ -3326,5 +3326,26 @@
         "description": "A static diagonal trim in front of an IBL-lit wall isolates the AO edge. Both renderers converge before freezing and expose separate SSAO and TAA switches. Lite applies XeGTAO to diffuse IBL; the Babylon.js reference composes SSAO2 before TAA.",
         "tags": ["pbr", "ssao", "taa", "ibl", "procedural", "post-process", "temporal"],
         "skipPerf": true
+    },
+    {
+        "id": 373,
+        "slug": "scene373-point-light-shadows",
+        "name": "Scene 373 — Point Light Shadows (PCF)",
+        "maxMad": 0.35,
+        "maxRawKB": 59.3,
+        "description": "A point light between a ground and two walls, with four casters around it: omnidirectional PCF shadows from six cube-face depth passes (createPcfPointLightShadowGenerator). The sphere and cylinder shadows land on the walls through the horizontal faces; the box and block shadows cross face seams on the ground. Babylon.js falls back to Poisson sampling for point-light PCF, so only the penumbra edges differ (MAD 0.18 locally).",
+        "tags": ["std", "procedural", "shadow", "point-light"],
+        "skipPerf": true
+    },
+    {
+        "id": 374,
+        "slug": "scene374-rh-point-light-shadows",
+        "name": "Scene 374 — Point Light Shadows (PCF, right-handed)",
+        "maxMad": 0.35,
+        "maxRawKB": 59.4,
+        "description": "Right-handed twin of scene 373: the six cube-face views and the receiver light matrix see the world Z-mirrored, so the faces keep the colour pass's winding and receivers sample the mirrored direction.",
+        "tags": ["std", "procedural", "shadow", "point-light", "right-handed"],
+        "rightHanded": true,
+        "skipPerf": true
     }
 ]

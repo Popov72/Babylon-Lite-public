@@ -10,6 +10,8 @@ Implements two shadow mapping techniques for different light types:
 
 2. **Percentage Closer Filtering (PCF)** for **spot and directional lights** — renders casters into a depth-only texture; the main-pass fragment shader samples with a hardware comparison sampler (5×5 bilinear PCF). No blur passes needed — saves 2 draw calls and 2 GPU textures vs ESM.
 
+Point lights use the opt-in omnidirectional PCF generator (six cube faces in a depth array, `_shadowType: "omni"`), documented in [Point Light Shadows](62-point-light-shadows.md), and directional cascades are in [Cascaded Shadow Maps](17-cascaded-shadow.md).
+
 Both generators return the same `ShadowGenerator` interface, so the downstream render pipeline is shadow-technique-agnostic. Caster meshes are registered as scene-owned `ShadowTask` inputs, not stored on `ShadowGenerator`. Shadow maps are scheduled by the scene's frame graph: shadow scenes opt into the internal `ShadowTask` by calling `registerSceneWithShadowSupport()`, so ordinary `registerScene()` bundles do not retain shadow scheduling code. PCF and ESM casters use per-source-material Standard/PBR/Node shadow material views, preserving material/mesh vertex features.
 
 ### Babylon.js Configuration Equivalence
@@ -324,6 +326,13 @@ generation preserves all shader tokens and arithmetic; only Node's former indent
 `node-shadow.ts` is a combined synchronous compatibility entry, not a parser dependency.
 Node emission assembles declarations, varying membership, bindings, and dispatch in one pass,
 reusing each light's generated shadow-info symbol.
+
+Opt-in techniques whose receiver ships with their generator (point-light `"omni"` slots) install an
+`InstalledShadowAlgorithm` into module-local seams of `shadow-fragment-builder.ts`
+(`_installShadowFragmentAlgorithm`) and `node-shadow-emitter.ts` (`_installNodeShadowAlgorithm`). A slot whose type
+matches the installed algorithm uses it (and, for Node, its `viewDimension`); otherwise selection is the ESM/PCF
+selection above. Without the opt-in factory the seams are provably `null` and fold away within each builder's own
+chunk, so ESM/PCF/CSM bundles are byte-identical. See [Point Light Shadows](62-point-light-shadows.md).
 
 ### ESM Generator — GPU Textures
 
@@ -1004,4 +1013,4 @@ Returns: casters.length  (depth draws only — no blur passes)
 | `src/material/pbr/fragments/pbr-shadow-fragment.ts`      | PBR receiver preparation, CSM/mixed dispatch, fragment ID, and `AD` → `AS` remapping                                                                                       |
 | `shaders/shadow-blur.vertex.wgsl`                        | Blur vertex shader: fullscreen triangle generation + UV computation                                                                                                        |
 
-The spot matrix helper lives in `shadow/pcf-spotlight-shadow-generator.ts`.
+The spot matrix helper lives in `shadow/pcf-spotlight-shadow-generator.ts`. Point-light shadow files are listed in [Point Light Shadows](62-point-light-shadows.md#file-manifest).

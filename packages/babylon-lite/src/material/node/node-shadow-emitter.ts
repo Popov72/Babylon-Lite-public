@@ -4,10 +4,18 @@ import { SS } from "../../engine/gpu-flags.js";
 import { MAX_LIGHTS } from "../../light/types.js";
 import type { Varying } from "../../shader/fragment-types.js";
 import { wgsl } from "../../shader/wgsl.js";
-import { loadShadowAlgorithms, shadowProjectionCode, type PreparedShadowAlgorithms } from "../../shader/fragments/shadow-algorithms.js";
+import { loadShadowAlgorithms, shadowProjectionCode, type InstalledShadowAlgorithm, type PreparedShadowAlgorithms } from "../../shader/fragments/shadow-algorithms.js";
 
 const SHADOW_FACTORS_TYPE = wgsl`array<f32, ${MAX_LIGHTS}>`;
 const SHADOW_FACTORS_ONE = `${SHADOW_FACTORS_TYPE}(${/* @__PURE__ */ new Array(MAX_LIGHTS).fill("1.0").join(", ")})`;
+
+/** @internal Receiver algorithm installed by an opt-in generator factory (point-light shadows); see `InstalledShadowAlgorithm`. */
+let _installedShadowAlgorithm: InstalledShadowAlgorithm | null = null;
+
+/** @internal Install an opt-in shadow technique's receiver algorithm into Node receivers; called by its generator factory. */
+export function _installNodeShadowAlgorithm(algorithm: InstalledShadowAlgorithm): void {
+    _installedShadowAlgorithm = algorithm;
+}
 
 /** @internal */
 export interface ShadowBinding {
@@ -20,7 +28,7 @@ export interface ShadowBinding {
     /** @internal */
     readonly _uboBinding: number;
     /** @internal */
-    readonly _shadowType: "esm" | "pcf";
+    readonly _shadowType: "esm" | "pcf" | "omni";
 }
 
 export interface ShadowEmit {
@@ -39,7 +47,7 @@ export interface ShadowEmit {
 }
 
 /** @internal A synchronous emitter whose sampling algorithms have already been loaded. */
-export type NodeShadowEmitter = (shadowLights: readonly { lightIndex: number; shadowType: "esm" | "pcf" }[], startBinding: number, varyings: Varying[]) => ShadowEmit;
+export type NodeShadowEmitter = (shadowLights: readonly { lightIndex: number; shadowType: "esm" | "pcf" | "omni" }[], startBinding: number, varyings: Varying[]) => ShadowEmit;
 
 /** @internal Prepare algorithm code before synchronous pipeline or material-view compilation. */
 export async function prepareNodeShadowEmitter(shadowLights: Parameters<NodeShadowEmitter>[0]): Promise<NodeShadowEmitter> {
@@ -75,7 +83,8 @@ export function emitPreparedShadow(shadowLights: Parameters<NodeShadowEmitter>[0
         const _sampBinding = nextBinding++;
         const _uboBinding = nextBinding++;
         const _shadowType = sl.shadowType;
-        const algorithm = _shadowType === "pcf" ? algorithms.pcf : algorithms.esm;
+        const algorithm =
+            _installedShadowAlgorithm && _shadowType === _installedShadowAlgorithm.shadowType ? _installedShadowAlgorithm : _shadowType === "pcf" ? algorithms.pcf : algorithms.esm;
         if (!algorithm) {
             throw new Error(`${_shadowType.toUpperCase()} shadow receiver was not prepared.`);
         }
@@ -89,7 +98,14 @@ export function emitPreparedShadow(shadowLights: Parameters<NodeShadowEmitter>[0
         );
         dispatchLines.push(algorithm.shadowFragmentLine(sl.lightIndex, suf, "_sf"));
         _bglEntries.push(
-            { binding: _texBinding, visibility: SS.FRAGMENT, texture: { sampleType: algorithm.shadowTexture._sampleType ?? "float", viewDimension: "2d" } },
+            {
+                binding: _texBinding,
+                visibility: SS.FRAGMENT,
+                texture: {
+                    sampleType: algorithm.shadowTexture._sampleType ?? "float",
+                    viewDimension: _installedShadowAlgorithm && algorithm === _installedShadowAlgorithm ? _installedShadowAlgorithm.viewDimension : "2d",
+                },
+            },
             { binding: _sampBinding, visibility: SS.FRAGMENT, sampler: { type: algorithm.shadowSampler._samplerType === "sampler_comparison" ? "comparison" : "filtering" } }
         );
         vertLines.push(

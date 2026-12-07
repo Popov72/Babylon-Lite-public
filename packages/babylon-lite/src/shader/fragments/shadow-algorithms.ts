@@ -4,7 +4,7 @@ import { wgsl, type WgslSource } from "../wgsl.js";
 /** Describes one shadow-casting light for a receiver generator. */
 export interface ShadowLightSlot {
     lightIndex: number;
-    shadowType: "esm" | "pcf" | "csm";
+    shadowType: "esm" | "pcf" | "csm" | "omni";
 }
 
 /** @internal Algorithm-owned sampling metadata and WGSL generation. */
@@ -20,6 +20,17 @@ export interface ShadowAlgorithm {
 export interface PreparedShadowAlgorithms {
     readonly esm: ShadowAlgorithm | undefined;
     readonly pcf: ShadowAlgorithm | undefined;
+}
+
+/** @internal Receiver algorithm of an opt-in shadow technique, installed by its generator factory into the receiver
+ *  builders that read it (`shadow-fragment-builder.ts`, `node-shadow-emitter.ts`). Each builder keeps its own
+ *  module-local slot, set only by its installer: without the opt-in factory the bundler proves the slot is always `null`
+ *  and folds the branches reading it away, which it does only within the slot's own chunk. */
+export interface InstalledShadowAlgorithm extends ShadowAlgorithm {
+    /** Generator `_shadowType` whose receiver slots use this algorithm. */
+    readonly shadowType: ShadowLightSlot["shadowType"];
+    /** View dimension of the receiver's shadow texture binding. */
+    readonly viewDimension: GPUTextureViewDimension;
 }
 
 /** @internal Prepare only algorithms requested by the supplied light slots. */

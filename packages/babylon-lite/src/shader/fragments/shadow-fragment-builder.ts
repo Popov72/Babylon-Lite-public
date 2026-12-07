@@ -1,11 +1,19 @@
 import type { BindingDecl, ShaderFragment, Varying } from "../fragment-types.js";
 import { wgsl, type WgslSource } from "../wgsl.js";
-import { loadShadowAlgorithms, shadowProjectionCode, type ShadowAlgorithm, type ShadowLightSlot } from "./shadow-algorithms.js";
+import { loadShadowAlgorithms, shadowProjectionCode, type InstalledShadowAlgorithm, type ShadowAlgorithm, type ShadowLightSlot } from "./shadow-algorithms.js";
 
 export type { ShadowAlgorithm, ShadowLightSlot } from "./shadow-algorithms.js";
 
 const STAGE_FRAGMENT = 0x2;
 const STAGE_VERTEX = 0x1;
+
+/** @internal Receiver algorithm installed by an opt-in generator factory (point-light shadows); see `InstalledShadowAlgorithm`. */
+let _installedShadowAlgorithm: InstalledShadowAlgorithm | null = null;
+
+/** @internal Install an opt-in shadow technique's receiver algorithm into Standard/PBR receivers; called by its generator factory. */
+export function _installShadowFragmentAlgorithm(algorithm: InstalledShadowAlgorithm): void {
+    _installedShadowAlgorithm = algorithm;
+}
 
 /** @internal Synchronous fragment factory returned after async algorithm preparation. */
 export type PreparedShadowFragmentFactory = (id: string, slots: ShadowLightSlot[]) => ShaderFragment;
@@ -30,7 +38,7 @@ export function createPreparedShadowFragment(id: string, shadowLights: ShadowLig
         const lightIndex = slot.lightIndex;
         const suffix = `_${lightIndex}`;
         const shadowInfoDeclaration = wgsl`struct shadowInfo${suffix}Uniforms { lightMatrix: mat4x4<f32>, depthValues: vec4<f32>, shadowsInfo: vec4<f32> };`;
-        const algorithm = slot.shadowType === "pcf" ? pcf : esm;
+        const algorithm = _installedShadowAlgorithm && slot.shadowType === _installedShadowAlgorithm.shadowType ? _installedShadowAlgorithm : slot.shadowType === "pcf" ? pcf : esm;
         if (!algorithm) {
             throw new Error(`${slot.shadowType.toUpperCase()} shadow receiver was not prepared.`);
         }

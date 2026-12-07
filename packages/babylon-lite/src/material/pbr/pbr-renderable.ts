@@ -117,7 +117,7 @@ export async function buildPbrRenderables(scene: SceneContext, meshes: Mesh[], e
     // Per-size scratch buffers for material UBO re-writes (zero allocation per frame).
     const materialScratch = new Map<number, Float32Array>();
     const hasEnv = !!envTextures;
-    const shadowLights: { lightIndex: number; shadowType: "esm" | "pcf" | "csm"; gen: ShadowGenerator }[] = [];
+    const shadowLights: { lightIndex: number; shadowType: ShadowGenerator["_shadowType"]; gen: ShadowGenerator }[] = [];
     for (let i = 0; i < scene.lights.length; i++) {
         const sg = scene.lights[i]!.shadowGenerator;
         if (sg) {
@@ -690,7 +690,7 @@ export interface _PbrGeometryContext {
     /** @internal */
     readonly _envTextures: EnvironmentTextures | null;
     /** @internal */
-    readonly _shadowLights: readonly { readonly lightIndex: number; readonly shadowType: "esm" | "pcf" | "csm"; readonly gen: ShadowGenerator }[];
+    readonly _shadowLights: readonly { readonly lightIndex: number; readonly shadowType: ShadowGenerator["_shadowType"]; readonly gen: ShadowGenerator }[];
     /** @internal */
     readonly _syncThinInstanceBuffers: SyncThinInstanceBuffers | null;
     /** @internal */
